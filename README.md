@@ -26,6 +26,7 @@ Followed by a corp table (one row per distinct corp): `Corp, Wallet, Asset Value
      - `esi-assets.read_assets.v1`
      - `esi-wallet.read_corporation_wallets.v1`
      - `esi-assets.read_corporation_assets.v1`
+     - `esi-universe.read_structures.v1` (names for player-owned structures in asset detail)
 2. **Create your config:**
    ```sh
    cp config.example.json config.json
@@ -42,7 +43,12 @@ Followed by a corp table (one row per distinct corp): `Corp, Wallet, Asset Value
 ```sh
 uv run eve_wealth.py                  # print report
 uv run eve_wealth.py --csv out.csv    # also write the character table to CSV
+uv run eve_wealth.py --assets assets.csv  # per-item asset detail CSV
 ```
+
+## Asset detail
+
+`--assets FILE` writes every asset for all characters and corps (where accessible) with columns `Char/Corp Name, Location, Qty, Item Name, Item Value, Total Value`, sorted by owner then total value. Identical items in the same location are merged into one row. Items inside ships or containers show as `Station > Container`. Corp items in divisions show the hangar (e.g. `[CorpSAG1]`). Player-owned structure names can't be resolved without the `esi-universe.read_structures.v1` scope (add it to your app and re-run `login`); otherwise they show as `Structure <id>`.
 
 ## How values are calculated
 
