@@ -1,0 +1,5 @@
+{
+  "client_id": "YOUR_EVE_APP_CLIENT_ID",
+  "callback_url": "http://localhost:8080/callback",
+  "characters": []
+}
