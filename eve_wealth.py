@@ -9,6 +9,8 @@ import argparse, base64, csv, hashlib, json, secrets, sys, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import requests
+import webbrowser
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 CONFIG = Path(__file__).with_name("config.json")
 ESI = "https://esi.evetech.net/latest"
@@ -30,21 +32,47 @@ def save_config(cfg):
     CONFIG.chmod(0o600)
 
 
-def login(label):
-    cfg = load_config()
+def wait_for_callback(cfg, state):
+    """Run a one-shot local HTTP server and return the query params of the callback."""
+    cb = urllib.parse.urlparse(cfg["callback_url"])
+    result = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            u = urllib.parse.urlparse(self.path)
+            if u.path != cb.path:
+                self.send_response(404); self.end_headers(); return
+            result.update(urllib.parse.parse_qs(u.query))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.end_headers()
+            self.wfile.write(b"Authorized. You can close this tab and return to the terminal.")
+
+        def log_message(self, *a):
+            pass
+
+    with HTTPServer((cb.hostname, cb.port or 80), Handler) as srv:
+        while not result:
+            srv.handle_request()
+    if result.get("state", [None])[0] != state:
+        sys.exit("State mismatch.")
+    if "code" not in result:
+        sys.exit(f"Authorization failed: {result}")
+    return result["code"][0]
+
+
+def login_one(cfg, label):
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(16)
     url = f"{SSO}/authorize?" + urllib.parse.urlencode({
         "response_type": "code", "redirect_uri": cfg["callback_url"], "client_id": cfg["client_id"],
         "scope": " ".join(SCOPES), "code_challenge": challenge, "code_challenge_method": "S256", "state": state})
-    print("Open in browser, log in as the character, then paste the full redirected URL here:\n", url)
-    redirected = urllib.parse.urlparse(input("\nRedirect URL: ").strip())
-    q = urllib.parse.parse_qs(redirected.query)
-    if q.get("state", [None])[0] != state:
-        sys.exit("State mismatch.")
+    print("Log in as the character in your browser (opening it now; otherwise open this URL):\n", url)
+    webbrowser.open(url)
+    code = wait_for_callback(cfg, state)
     r = requests.post(f"{SSO}/token", headers=UA, data={
-        "grant_type": "authorization_code", "code": q["code"][0],
+        "grant_type": "authorization_code", "code": code,
         "client_id": cfg["client_id"], "code_verifier": verifier})
     r.raise_for_status()
     tok = r.json()
@@ -53,7 +81,17 @@ def login(label):
     cfg["characters"] = [c for c in cfg["characters"] if c["character_id"] != char_id]
     cfg["characters"].append({"account": label, "character_id": char_id, "refresh_token": tok["refresh_token"]})
     save_config(cfg)
-    print(f"Saved character {claims['name']} ({char_id}) under account '{label}'.")
+    print(f"Saved character {claims['name']} ({char_id}) under account '{label}'.\n")
+
+
+def login(label):
+    cfg = load_config()
+    while True:
+        login_one(cfg, label)
+        ans = input(f"Add another? Enter = same account '{label}', type a new account label, or q to finish: ").strip()
+        if ans.lower() in ("q", "quit", "n", "no"):
+            break
+        label = ans or label
 
 
 def access_token(cfg, ch):

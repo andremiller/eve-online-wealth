@@ -35,7 +35,7 @@ Followed by a corp table (one row per distinct corp): `Corp, Wallet, Asset Value
    ```sh
    uv run eve_wealth.py login <account-label>
    ```
-   Open the printed URL, log in as the character, then paste the full URL you were redirected to (the page itself won't load, which is fine). Repeat for every character. Use the same label for characters on the same account.
+   Your browser opens the EVE login. Log in as the character; the script listens on the callback port (8080) and captures the result automatically. It then asks whether to add another character: press Enter for the same account, type a new account label for a different account, or `q` to finish. The callback port must be free and match `callback_url`.
 
 ## Usage
 
