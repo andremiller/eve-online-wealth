@@ -17,7 +17,6 @@ ESI = "https://esi.evetech.net/latest"
 SSO = "https://login.eveonline.com/v2/oauth"
 SCOPES = ["esi-skills.read_skills.v1", "esi-wallet.read_character_wallet.v1", "esi-assets.read_assets.v1",
           "esi-wallet.read_corporation_wallets.v1", "esi-assets.read_corporation_assets.v1"]
-PLEX_TYPE = 44992
 UA = {"User-Agent": "eve-wealth-script"}
 
 
@@ -149,7 +148,6 @@ def report(csv_path):
     if not cfg["characters"]:
         sys.exit("No characters; run: uv run eve_wealth.py login <account>")
     prices = {p["type_id"]: p.get("average_price", 0) or 0 for p in esi("/markets/prices/").json()}
-    plex_price = prices.get(PLEX_TYPE, 0)
     corp_names = {}
     sessions = []
 
@@ -161,25 +159,22 @@ def report(csv_path):
             corp_names[corp] = esi(f"/corporations/{corp}/").json()["name"]
         sp = esi(f"/characters/{cid}/skills/", tok).json()["total_sp"]
         wallet = esi(f"/characters/{cid}/wallet/", tok).json()
-        plex = assets = 0
+        assets = 0
         for a in paged(f"/characters/{cid}/assets/", tok):
-            if a["type_id"] == PLEX_TYPE and a.get("location_flag") == "PlexVault":
-                plex += a["quantity"]
-            elif not a.get("is_blueprint_copy"):
+            if not a.get("is_blueprint_copy"):
                 assets += prices.get(a["type_id"], 0) * a["quantity"]
-        pv = plex * plex_price
         sessions.append((corp, tok))
         return [ch["account"], pub["name"], pub["birthday"][:10], corp_names[corp], sp,
-                wallet, assets, plex, pv, wallet + assets + pv]
+                wallet, assets, wallet + assets]
 
     with ThreadPoolExecutor(4) as ex:
         rows = list(ex.map(one, cfg["characters"]))
     save_config(cfg)
     corp_rows = corp_report(sessions, corp_names, prices)
     header = ["Account", "Character Name", "Character DOB", "Corp", "Skill Points", "Wallet",
-              "Asset Value", "Plex In Vault", "Plex Value", "Total Value"]
-    rows.append(["TOTAL", "", "", "", sum(r[4] for r in rows), *[sum(r[i] for r in rows) for i in range(5, 10)]])
-    fmt = [[str(c) if i < 4 else (f"{c:,}" if i in (4, 7) else f"{c:,.2f}") for i, c in enumerate(r)] for r in rows]
+              "Asset Value", "Total Value"]
+    rows.append(["TOTAL", "", "", "", sum(r[4] for r in rows), *[sum(r[i] for r in rows) for i in range(5, 8)]])
+    fmt = [[str(c) if i < 4 else (f"{c:,}" if i == 4 else f"{c:,.2f}") for i, c in enumerate(r)] for r in rows]
     w = [max(len(x[i]) for x in [header] + fmt) for i in range(len(header))]
     for r in [header] + fmt:
         print("  ".join(c.ljust(w[i]) if i < 4 else c.rjust(w[i]) for i, c in enumerate(r)))

@@ -6,7 +6,7 @@ Reports net worth across multiple EVE Online characters (and their corporations)
 
 Character table, one row per character plus a TOTAL row:
 
-`Account, Character Name, Character DOB, Corp, Skill Points, Wallet, Asset Value, Plex In Vault, Plex Value, Total Value`
+`Account, Character Name, Character DOB, Corp, Skill Points, Wallet, Asset Value, Total Value`
 
 Followed by a corp table (one row per distinct corp): `Corp, Wallet, Asset Value, Total Value`.
 
@@ -47,8 +47,7 @@ uv run eve_wealth.py --csv out.csv    # also write the character table to CSV
 ## How values are calculated
 
 - **Asset Value**: sum of quantity × ESI `average_price` for every asset. Blueprint copies and items without a market price count as 0.
-- **Plex Value**: PLEX in the vault × PLEX `average_price`. Vault PLEX is excluded from Asset Value to avoid double counting.
-- **Total Value** = Wallet + Asset Value + Plex Value.
+- **Total Value** = Wallet + Asset Value.
 - Prices are CCP's averages, not live Jita prices, so they are approximate.
 
 ## Corporation data
@@ -62,4 +61,3 @@ uv run eve_wealth.py --csv out.csv    # also write the character table to CSV
 
 - `invalid_scope` at login: the scope isn't enabled on your application.
 - HTTP 403 on a character: the token lacks a needed scope. Re-run `login`.
-- Plex In Vault is 0 unexpectedly: the script looks for assets with `location_flag == "PlexVault"`. Check your data if you hold PLEX.
